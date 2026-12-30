@@ -1,11 +1,14 @@
-// roadpack <input.osm.pbf> <output.roads>
+// roadpack <input.osm.pbf> <output.roads> [west,south,east,north]
 import DashCore
 import Foundation
 import Roads
 
 let args = CommandLine.arguments
-guard args.count == 3, let osm = OSMFile(args[1]) else { print("roadpack <input.osm.pbf> <output.roads>"); exit(2) }
+guard args.count >= 3, let osm = OSMFile(args[1]) else { print("roadpack <input.osm.pbf> <output.roads> [west,south,east,north]"); exit(2) }
 let began = Date()
+/// Only what lies inside this box is kept, in millionths of a degree.
+let box = args.count > 3 ? args[3].split(separator: ",").compactMap { Double($0) }.map { Int32($0 * 1e6) } : [-180_000_000, -90_000_000, 180_000_000, 90_000_000]
+guard box.count == 4 else { print("the box needs four numbers"); exit(2) }
 func say(_ s: String) { print(String(format: "%6.1f s  ", Date().timeIntervalSince(began)) + s); fflush(stdout) }
 
 struct Way { var id: Int64, refs: [Int64], fwd: UInt32, back: UInt32, label: String }
@@ -108,6 +111,7 @@ let more = lat.withUnsafeMutableBufferPointer { la in lon.withUnsafeMutableBuffe
     return osm.each { b -> [Spot] in
         var out: [Spot] = [], at = 0
         b.nodes { id, y, x, tags in
+            guard x >= box[0], y >= box[1], x <= box[2], y <= box[3] else { return }
             if at >= ids.count || ids[at] > id || at + 64 < ids.count && ids[at + 64] < id { var l = 0, h = ids.count; while l < h { let m = (l + h) / 2; if ids[m] < id { l = m + 1 } else { h = m } }; at = l }
             while at < ids.count, ids[at] < id { at += 1 }
             if at < ids.count, ids[at] == id { la[at] = y; lo[at] = x }
@@ -133,9 +137,12 @@ func way8(_ a: Int, _ b: Int) -> UInt8 { UInt8(Int((bearing(point(a), point(b)) 
 func slowed(_ info: UInt32, _ bend: Double, _ length: Double) -> UInt32 { let s = Double(info & 255) / (1 + min(0.8, bend / max(length, 50))); return info & ~255 | UInt32(max(5, s.rounded())) }
 
 for w in ways {
-    let p = w.refs.compactMap(find).filter { lat[$0] != .max }; guard p.count > 1 else { continue }
+    // A road that leaves the box and comes back is cut, not joined with a false straight line.
+    var runs: [[Int]] = [[]]
+    for r in w.refs { if let i = find(r), lat[i] != .max { runs[runs.count - 1].append(i) } else if !runs.last!.isEmpty { runs.append([]) } }
     let label: UInt32
     if let s = stringAt[w.label] { label = s } else { let b = Array(w.label.utf8.prefix(400)); label = UInt32(strings.count); strings += [UInt8(b.count & 255), UInt8(b.count >> 8)] + b; stringAt[w.label] = label }
+    for p in runs where p.count > 1 {
     var s = 0
     for i in 1..<p.count where uses[p[i]] > 1 || i == p.count - 1 {
         defer { s = i }
@@ -149,6 +156,7 @@ for w in ways {
         let a = way8(p[s], p[look(s, 1, i)]), b = way8(p[look(i, -1, s)], p[i]), n = UInt32((length * 10).rounded())
         if w.fwd != 0 { edges.append(Edge(from: p[s], to: p[i], shape: at, length: n, info: slowed(w.fwd, bend, length), name: label, start: a, end: b, way: w.id)) }
         if w.back != 0 { edges.append(Edge(from: p[i], to: p[s], shape: at | 1 << 31, length: n, info: slowed(w.back, bend, length), name: label, start: b &+ 128, end: a &+ 128, way: w.id)) }
+    }
     }
 }
 ways = []; stringAt = [:]

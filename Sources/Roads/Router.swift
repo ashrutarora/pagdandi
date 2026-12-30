@@ -17,7 +17,28 @@ public struct Route: Sendable {
     /// Where each stretch starts, how long riding it takes, and its signposted limit (0 when unknown).
     public var stretches: [(at: Double, seconds: Double, limit: Int)]
     public var unpaved: Double
+    /// Where each stop is, the last one being the end.
+    public var stops: [Double]
+    /// True for a line someone else drew, such as a GPX file: we follow it and never replace it.
+    public var fixed = false
     public var metres: Double { track.length }
+
+    public init(track: Track, steps: [Step], seconds: Double, stretches: [(at: Double, seconds: Double, limit: Int)], unpaved: Double) {
+        self.track = track; self.steps = steps; self.seconds = seconds; self.stretches = stretches; self.unpaved = unpaved; stops = [track.length]
+    }
+
+    /// Follows a line as it is, guessing a steady 40 km/h.
+    public init(following t: Track) {
+        self.init(track: t, steps: [Step(at: t.length, turn: Turn.arrive.rawValue, name: "", ref: "", exit: nil)], seconds: t.length / 11, stretches: [(0, t.length / 11, 0)], unpaved: 0); fixed = true
+    }
+
+    /// Joins the next leg on. The first leg's arrival stays as a step, so a stop is announced.
+    mutating func add(_ r: Route) {
+        let at = metres; guard let t = Track(track.points + r.track.points) else { return }
+        let off = t.length - r.metres; track = t
+        steps += r.steps.map { var s = $0; s.at += off; return s }; stretches += r.stretches.map { ($0.at + off, $0.seconds, $0.limit) }
+        seconds += r.seconds; unpaved += r.unpaved; stops = stops.dropLast() + [at] + r.stops.map { $0 + off }
+    }
 
     /// Riding time left from a distance along the route.
     public func secondsLeft(from d: Double) -> Double {
@@ -50,6 +71,12 @@ public final class Router {
             while true { let c = 4 * i + 1; if c >= a.count { break }; var m = c; for k in c..<min(c + 4, a.count) where a[k].key < a[m].key { m = k }; if a[m].key >= x.key { break }; a[i] = a[m]; i = m }
             a[i] = x; return top
         }
+    }
+
+    public func route(_ from: Point, through stops: [Point], heading: Double? = nil, options: RideOptions = RideOptions()) throws -> Route {
+        var all: Route?, at = from
+        for s in stops { let leg = try route(at, s, heading: all == nil ? heading : nil, options: options); if all == nil { all = leg } else { all!.add(leg) }; at = s }
+        guard let all else { throw Failure.noWay }; return all
     }
 
     /// `heading` is where the bike points now, so a new route does not begin with a needless U-turn.

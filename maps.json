@@ -1,0 +1,22 @@
+[
+ {
+  "id": "bengaluru",
+  "name": "Bengaluru",
+  "detail": "The city and Nandi Hills. A small one to try first.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "bengaluru.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/bengaluru.pmtiles",
+    "bytes": 19737415,
+    "unpacked": 19737415
+   },
+   {
+    "name": "bengaluru.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/bengaluru.roads.lzfse",
+    "bytes": 16885434,
+    "unpacked": 35254630
+   }
+  ]
+ }
+]

@@ -1,0 +1,25 @@
+name: Check
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)" && xcodebuild -version
+      - name: Tests
+        run: |
+          mkdir -p maps
+          curl -sfL https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/bengaluru.roads.lzfse | compression_tool -decode -a lzfse > maps/bengaluru.roads || true
+          curl -sfL -o maps/bengaluru.pmtiles https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/bengaluru.pmtiles || true
+          swift run -c release checks
+      - name: Build for the iPhone simulator
+        run: xcodebuild -project Pagdandi.xcodeproj -scheme Pagdandi -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Build for a real iPhone, unsigned
+        run: xcodebuild -project Pagdandi.xcodeproj -scheme Pagdandi -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Run it and take pictures
+        run: tools/pictures.sh build/Build/Products/Release-iphonesimulator/Pagdandi.app maps shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: shots }

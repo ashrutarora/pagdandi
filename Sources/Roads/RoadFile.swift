@@ -95,6 +95,16 @@ public final class RoadFile {
 
     public static func cell(_ lat: Double, _ lon: Double) -> UInt32 { UInt32((lat + 90) * 100) * 36000 + UInt32((lon + 180) * 100) }
 
+    /// Whether this file has any roads around here.
+    public func covers(_ p: Point) -> Bool {
+        for a in -2...2 { for b in -2...2 {
+            let k = Self.cell(p.lat + Double(a) / 100, p.lon + Double(b) / 100); var lo = 0, hi = cells.count
+            while lo < hi { let m = (lo + hi) / 2; if cells[m] < k { lo = m + 1 } else { hi = m } }
+            if lo < cells.count, cells[lo] == k { return true }
+        } }
+        return false
+    }
+
     /// Nearby stretches (one direction of each), nearest first, with how far along you are.
     func near(_ p: Point, within: Double, limit: Int = 8, where ok: (RoadInfo) -> Bool) -> [(edge: Int, off: Double, along: Double)] {
         let dy = within / 111_195, dx = dy / max(0.1, cos(p.lat * .pi / 180)); var seen = Set<UInt32>(), out: [(edge: Int, off: Double, along: Double)] = []

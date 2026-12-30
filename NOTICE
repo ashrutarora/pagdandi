@@ -1,0 +1,20 @@
+Pagdandi
+Copyright 2026 Ashrut Arora
+
+What the Tripper Dash expects to hear was worked out by others. The message meanings, the order they are
+sent in, and the recorded messages used in Sources/checks come from these projects, both under the
+Apache License 2.0:
+
+  better-dash     https://github.com/OpenMotoDash/better-dash
+  Open Dash RE    https://github.com/jayvadolkar/open-dash-re
+
+The arrow codes come from Moto Deck's icon test on a Himalayan 450 (MIT, Copyright (c) 2026 Devendra Pali):
+
+  https://github.com/devendrapali/ride-deck
+
+The shape of the visible glass was measured by TripperDash++ (https://github.com/kolaCZek/TripperDashPlusPlus).
+Only the measurements are used. None of its code is.
+
+The code in this repository was written for Pagdandi.
+
+Maps: (c) OpenStreetMap contributors, Open Database License. Map tiles: Protomaps.

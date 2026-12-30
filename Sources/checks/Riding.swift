@@ -30,6 +30,10 @@ func riding(_ f: RoadFile) {
     check(rerouted == 0 && worst < 60, "stays on the route", "\(rerouted) \(worst)")
     check(said.last == "You have arrived" && said.count >= d.steps.count && said.count < d.steps.count * 4, "speaks about the right amount", "\(said.count) for \(d.steps.count)"); print(said.prefix(6).joined(separator: "\n"))
 
+    if let v = try? r.route(a, through: [Point(28.6129, 77.2295), b]) {
+        check(v.stops.count == 2 && abs(v.stops[1] - v.metres) < 1 && metres(v.track.at(v.stops[0]), Point(28.6129, 77.2295)) < 400 && v.steps.filter { $0.turn == 0x3C }.count == 2 && zip(v.steps, v.steps.dropFirst()).allSatisfy { $0.at <= $1.at }, "a stop on the way", "\(v.stops)")
+    } else { check(false, "a stop on the way") }
+
     // Miss a turn: leave the line and keep going straight.
     let h = Guide(d); var asked: Double?; let turn = d.steps[3].at, way = bearing(d.track.at(turn - 30), d.track.at(turn - 5)) * .pi / 180
     for s in 0..<60 { let e = Double(s) * 11 - 200, c = d.track.at(turn), p = e < 0 ? d.track.at(turn + e) : Point(c.lat + cos(way) * e / 111_195, c.lon + sin(way) * e / 111_195 / cos(c.lat * .pi / 180)); if h.update(.init(at: p, speed: 11, course: way * 180 / .pi, accuracy: 8, time: Double(s)), minute: 0).needsRoute { asked = e; break } }

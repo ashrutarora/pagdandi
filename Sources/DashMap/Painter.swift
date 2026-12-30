@@ -89,14 +89,14 @@ public final class Painter {
         for (kind, c) in [(Tile.Ground.built, t.built), (.green, t.green), (.sand, t.sand), (.ice, t.ice)] { fill(c) { $0.ground[kind.rawValue] } }
         fill(t.water) { $0.water }
         let across = s.metresAcross * 526 / Double(w) // as if on the dash, so both look alike
-        let k = CGFloat(min(1.5, max(0.55, pow(900 / (s.metresAcross * 526 / Double(w)), 0.45)))) // roads get wider as you zoom in
+        let k = CGFloat(min(1.5, max(0.24, pow(900 / (s.metresAcross * 526 / Double(w)), 0.45)))) // roads get wider as you zoom in
         line(t.river, 2.2 * k) { $0.rivers }
         if across < 1600 { fill(t.building) { $0.buildings } }
         line(t.rail, 1.6) { $0.rails }
         let widths: [CGFloat] = [1.8, 5, 8, 10.5, 12], colours = [t.path, t.small, t.medium, t.large, t.motorway]
         for r in Tile.Road.allCases {
-            if r == .path && across > 3000 || r == .small && across > 9000 { continue }
-            if r == .path { g.setLineDash(phase: 0, lengths: [4, 4]) } else { line(t.roadEdge, widths[r.rawValue] * k + 2) { $0.roads[r.rawValue] } }
+            if across > [3000, 9000, 45_000, 700_000, .infinity][r.rawValue] { continue }
+            if r == .path { g.setLineDash(phase: 0, lengths: [4, 4]) } else { line(t.roadEdge, widths[r.rawValue] * k + min(2, 2.6 * k)) { $0.roads[r.rawValue] } }
             line(colours[r.rawValue], widths[r.rawValue] * k) { $0.roads[r.rawValue] }
             g.setLineDash(phase: 0, lengths: [])
         }

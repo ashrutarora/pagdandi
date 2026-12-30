@@ -28,6 +28,10 @@ func wire() {
 }
 
 func lines() {
+    // Bengaluru, 21 June 2026: sunrise 05:54, sunset 18:48 Indian time.
+    let blr = Point(12.97, 77.59), day = 1_781_980_200.0 // midnight in India
+    func at(_ h: Double, _ m: Double) -> Double { Sun.height(blr, day + h * 3600 + m * 60) }
+    check(abs(at(5, 54) + 0.8) < 1 && abs(at(18, 48) + 0.8) < 1 && at(12, 21) > 78 && at(0, 0) < -50, "sun", "\(at(5, 54)) \(at(18, 48)) \(at(12, 21))")
     check(abs(metres(Point(32, 77), Point(32.01, 77)) - 1112) < 1 && abs(bearing(Point(32, 77), Point(32, 77.01)) - 90) < 0.1, "distance and direction")
     let t = Track([Point(32, 77), Point(32.01, 77), Point(32.01, 77.01)])!, f = t.find(Point(32.005, 77.0003))
     check(abs(f.done - 556) < 1 && abs(f.off - 28.3) < 0.5 && metres(t.at(f.done), f.at) < 0.01, "place on a line")
