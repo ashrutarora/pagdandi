@@ -24,6 +24,10 @@ Pagdandi (पगडंडी) means a footpath.
 
 No account, no ads, no tracking.
 
+![Choosing a route, riding by day and night, and search](docs/phone.png)
+
+*From the iPhone simulator, on a pretend ride.*
+
 ## What an iPhone cannot do
 
 - **CarPlay.** An iPhone cannot show its own CarPlay on this dash. That is why this has its own maps.

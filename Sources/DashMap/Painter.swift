@@ -179,7 +179,7 @@ public final class Painter {
             guard l.1.width < 190 else { continue }
             let icon: CGFloat = n.kind == .fuel || n.kind == .pass || n.kind == .peak ? 20 : 0
             let r = CGRect(x: p.x - (l.1.width + icon) / 2 - 4, y: p.y - 10, width: l.1.width + icon + 8, height: 20)
-            guard glass ? Glass.shows(r, turnCard: s.turnCard) : CGRect(x: 4, y: 4, width: w - 8, height: h - 8).contains(r), !taken.contains(where: { $0.intersects(r) }) else { if n.kind == .ref { refs.remove(n.text) }; continue }
+            guard glass ? Glass.shows(r, turnCard: s.turnCard) : CGRect(x: 4, y: 58, width: w - 8, height: h - 62).contains(r), !taken.contains(where: { $0.intersects(r) }) else { if n.kind == .ref { refs.remove(n.text) }; continue }
             taken.append(r.insetBy(dx: -3, dy: -2)); count += 1
             if n.kind == .ref { g.addPath(CGPath(roundedRect: r, cornerWidth: 5, cornerHeight: 5, transform: nil)); g.setFillColor(t.chip); g.fillPath() }
             if n.kind == .fuel { g.setFillColor(Theme.c(0x1E7A46)); g.fillEllipse(in: CGRect(x: r.minX + 2, y: r.midY - 8, width: 16, height: 16)); let f = text("F", 11, Theme.c(0xFFFFFF)); put(f.0, CGPoint(x: r.minX + 10 - f.1.width / 2, y: r.midY + 4), g) }

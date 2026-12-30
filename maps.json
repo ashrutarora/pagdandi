@@ -18,5 +18,149 @@
     "unpacked": 35254630
    }
   ]
+ },
+ {
+  "id": "south",
+  "name": "South India and Goa",
+  "detail": "Karnataka, Kerala, Tamil Nadu, Goa, Puducherry, Lakshadweep, and most of Andhra Pradesh and Telangana.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "south.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/south.pmtiles",
+    "bytes": 338021788,
+    "unpacked": 338021788
+   },
+   {
+    "name": "south.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/south.roads.lzfse",
+    "bytes": 220426458,
+    "unpacked": 402882077
+   }
+  ]
+ },
+ {
+  "id": "north",
+  "name": "North India",
+  "detail": "Ladakh, Kashmir, Himachal, Uttarakhand, Punjab, Haryana, Delhi and north Rajasthan.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "north.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/north.pmtiles",
+    "bytes": 456352599,
+    "unpacked": 456352599
+   },
+   {
+    "name": "north.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/north.roads.lzfse",
+    "bytes": 241235127,
+    "unpacked": 435420565
+   }
+  ]
+ },
+ {
+  "id": "west",
+  "name": "West and central India",
+  "detail": "Maharashtra, Gujarat, south Rajasthan and most of Madhya Pradesh.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "west.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/west.pmtiles",
+    "bytes": 524440318,
+    "unpacked": 524440318
+   },
+   {
+    "name": "west.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/west.roads.lzfse",
+    "bytes": 280592189,
+    "unpacked": 502971507
+   }
+  ]
+ },
+ {
+  "id": "east",
+  "name": "East and north-east India",
+  "detail": "Bihar, Jharkhand, Odisha, Bengal, Sikkim, Assam and the north-east.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "east.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/east.pmtiles",
+    "bytes": 1042004101,
+    "unpacked": 1042004101
+   },
+   {
+    "name": "east.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/east.roads.lzfse",
+    "bytes": 291463695,
+    "unpacked": 490988283
+   }
+  ]
+ },
+ {
+  "id": "andaman",
+  "name": "Andaman and Nicobar",
+  "detail": "All the islands.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "andaman.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/andaman.pmtiles",
+    "bytes": 4195953,
+    "unpacked": 4195953
+   },
+   {
+    "name": "andaman.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/andaman.roads.lzfse",
+    "bytes": 1431855,
+    "unpacked": 3193687
+   }
+  ]
+ },
+ {
+  "id": "india",
+  "name": "All of India",
+  "detail": "For rides that cross regions. Large.",
+  "updated": "2026-12-29",
+  "files": [
+   {
+    "name": "south.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/south.pmtiles",
+    "bytes": 338021788,
+    "unpacked": 338021788
+   },
+   {
+    "name": "north.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/north.pmtiles",
+    "bytes": 456352599,
+    "unpacked": 456352599
+   },
+   {
+    "name": "west.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/west.pmtiles",
+    "bytes": 524440318,
+    "unpacked": 524440318
+   },
+   {
+    "name": "east.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/east.pmtiles",
+    "bytes": 1042004101,
+    "unpacked": 1042004101
+   },
+   {
+    "name": "andaman.pmtiles",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/andaman.pmtiles",
+    "bytes": 4195953,
+    "unpacked": 4195953
+   },
+   {
+    "name": "india.roads",
+    "url": "https://github.com/ashrutarora/pagdandi/releases/download/maps-2026-12/india.roads.lzfse",
+    "bytes": 999122591,
+    "unpacked": 1756364525
+   }
+  ]
  }
 ]
