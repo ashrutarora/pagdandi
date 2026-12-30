@@ -4,14 +4,25 @@ import PackageDescription
 let package = Package(
     name: "Pagdandi",
     platforms: [.iOS(.v17), .macOS(.v14)],
-    products: [.library(name: "DashCore", targets: ["DashCore"]), .library(name: "DashLink", targets: ["DashLink"])],
+    products: [.library(name: "DashCore", targets: ["DashCore"]), .library(name: "DashLink", targets: ["DashLink"]), .library(name: "DashMap", targets: ["DashMap"]), .library(name: "Roads", targets: ["Roads"])],
     targets: [
         // Rules and maths only: no sockets, no clock, no Apple frameworks beyond Foundation.
         .target(name: "DashCore"),
         // The iPhone side of it: video encoder and sockets.
         .target(name: "DashLink", dependencies: ["DashCore"]),
+        // Offline map files, drawn on the processor because iPhones forbid the graphics chip while locked.
+        .target(name: "DashMap", dependencies: ["DashCore", "Bytework"]),
+        // Offline routes, turn instructions and place search.
+        .target(name: "Roads", dependencies: ["DashCore"]),
+        // Turns OpenStreetMap data into the road file that Roads reads. Runs on a computer.
+        .executableTarget(name: "roadpack", dependencies: ["DashCore", "Roads", "Bytework"]),
+        .target(name: "Bytework", linkerSettings: [.linkedLibrary("z")]),
+        // Draws dash pictures to PNG files, to look at them without a bike.
+        .executableTarget(name: "preview", dependencies: ["DashCore", "DashMap", "Roads"]),
+        // Plans a route or finds a place from the command line.
+        .executableTarget(name: "route", dependencies: ["DashCore", "Roads"]),
         // Tests as a plain program, because Apple's command line tools alone cannot run XCTest.
-        .executableTarget(name: "checks", dependencies: ["DashCore", "DashLink"]),
+        .executableTarget(name: "checks", dependencies: ["DashCore", "DashLink", "DashMap", "Roads"]),
     ],
     swiftLanguageModes: [.v5]
 )

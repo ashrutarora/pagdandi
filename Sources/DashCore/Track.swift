@@ -53,8 +53,15 @@ public struct Track: Sendable {
         return best
     }
 
+    /// The first point at or beyond this distance.
+    public func index(after done: Double) -> Int {
+        var lo = 0, hi = sums.count
+        while lo < hi { let m = (lo + hi) / 2; if sums[m] < done { lo = m + 1 } else { hi = m } }
+        return lo
+    }
+
     public func at(_ done: Double) -> Point {
-        let d = min(max(0, done), length), i = max(1, sums.firstIndex { $0 >= d }!), a = points[i - 1], b = points[i]
+        let d = min(max(0, done), length), i = min(points.count - 1, max(1, index(after: d))), a = points[i - 1], b = points[i]
         let t = (d - sums[i - 1]) / (sums[i] - sums[i - 1])
         return Point(a.lat + t * (b.lat - a.lat), a.lon + t * east(b.lon - a.lon))
     }
