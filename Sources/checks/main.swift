@@ -12,7 +12,7 @@ func check(_ ok: Bool, _ what: String, _ more: @autoclosure () -> String = "") {
 func hex(_ b: Bytes) -> String { b.map { String(format: "%02x", $0) }.joined() }
 func same(_ got: Bytes, _ want: String, _ what: String) { check(hex(got) == want.lowercased(), what, "\n  got  \(hex(got))\n  want \(want.lowercased())") }
 
-wire(); lines(); talking(); video(); sharing()
+wire(); lines(); talking(); video(); sharing(); wireless()
 if CommandLine.arguments.count > 1 { if let f = RoadFile(URL(fileURLWithPath: CommandLine.arguments[1])) { riding(f) } else { check(false, "road file opens") } }
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

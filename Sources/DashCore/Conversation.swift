@@ -22,7 +22,7 @@ public final class Conversation {
     private let wifi: String, phone: String, lock: Lock, random: (Int) -> Bytes, clock: () -> WallClock
     private var queue: [(at: Int, fields: [Field])] = []
     private var counter: UInt8 = 0, modulus: Bytes?, exponent: Bytes?, keySent = false, refusals = 0, clearCaller = false
-    private var began = 0, lastHeard = 0, nextAlive = 0, nextTime = 0, nextPicture = 0, nextCard = 0
+    private var began = 0, lastHeard = 0, nextAlive = 0, nextTime = 0, nextPicture = 0, nextCard = 0, nextAsk = 0
 
     public static let pairLimit = 15_000, quietLimit = 10_000
 
@@ -32,7 +32,7 @@ public final class Conversation {
 
     public func start(_ now: Int) -> [Bytes] {
         modulus = nil; exponent = nil; keySent = false; refusals = 0; problem = nil; clearCaller = false
-        began = now; lastHeard = now; state = .pairing; nextAlive = now + 1000; nextTime = now + 30_000
+        began = now; lastHeard = now; state = .pairing; nextAlive = now + 1000; nextTime = now + 30_000; nextAsk = now + 3000
         queue = Messages.opening(phone, clock()).enumerated().map { (now + $0.offset * 20, $0.element) }
         return due(now)
     }
@@ -69,6 +69,8 @@ public final class Conversation {
         if state != .pairing, now - lastHeard > Self.quietLimit { return lose(.wentQuiet) }
         var out: [Bytes] = []
         while let first = queue.first, first.at <= now { out.append(pack(first.fields)); queue.removeFirst() }
+        // A dash that is still waking up misses the first question, so ask again until it answers.
+        if state == .pairing, modulus == nil, !keySent, now >= nextAsk { nextAsk = now + 3000; if now > began { out.append(pack(Messages.askKey)); out.append(pack(Messages.name(phone))) } }
         if state == .opening, queue.isEmpty { state = .showing; nextPicture = now; nextCard = now + 1000 }
         if now >= nextAlive { out.append(pack(Messages.alive)); nextAlive = now + 1000 }
         if now >= nextTime { out.append(pack(Messages.time(clock()))); nextTime = now + 30_000 }

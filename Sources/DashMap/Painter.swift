@@ -8,6 +8,7 @@ public struct Scene {
     public var at: Point, heading: Double, metresAcross: Double, night: Bool
     public var route: Track?, done: Double = 0
     public var speed: Int?, altitude: Int?, limit: Int?, note: String?
+    public var arrow = true, turnCard = false, marks: [Point] = []
     public init(at: Point, heading: Double = 0, metresAcross: Double = 900, night: Bool = false) { self.at = at; self.heading = heading; self.metresAcross = metresAcross; self.night = night }
 }
 
@@ -34,12 +35,28 @@ public enum Glass {
 }
 
 public final class Painter {
-    private let files: [MapFile]
-    private var cache: [TileID: Tile?] = [:], order: [TileID] = []
+    private let files: [MapFile], w: CGFloat, h: CGFloat, glass: Bool
     /// Where you are in the picture: low, so most of it shows the road ahead.
-    static let rider = CGPoint(x: 270, y: 214)
+    public var rider: CGPoint
+    private var cache: [TileID: Tile?] = [:], order: [TileID] = []
 
-    public init(_ files: [MapFile]) { self.files = files }
+    /// The dash's picture.
+    public convenience init(_ files: [MapFile]) { self.init(files, size: CGSize(width: Picture.width, height: Picture.height), rider: CGPoint(x: 270, y: 214), glass: true) }
+    /// Any other size, such as the phone's own screen, without the round glass and the readouts.
+    public init(_ files: [MapFile], size: CGSize, rider: CGPoint, glass: Bool = false) { self.files = files; w = size.width; h = size.height; self.rider = rider; self.glass = glass }
+
+    /// Where a point on this picture is on the ground, and the other way round.
+    public func ground(_ p: CGPoint, _ s: Scene) -> Point {
+        let q = p.applying(view(s).0.inverted()), lat = atan(sinh(.pi * (1 - 2 * q.y))) * 180 / .pi
+        return Point(lat, q.x * 360 - 180)
+    }
+    public func picture(_ p: Point, _ s: Scene) -> CGPoint { Self.world(p).applying(view(s).0) }
+
+    private func view(_ s: Scene) -> (CGAffineTransform, Double) {
+        let me = Self.world(s.at), size = Double(w) / s.metresAcross * 2 * .pi * 6_378_137 * cos(s.at.lat * .pi / 180) // pixels around the world
+        return (CGAffineTransform(translationX: -me.x, y: -me.y).concatenating(CGAffineTransform(scaleX: size, y: size))
+            .concatenating(CGAffineTransform(rotationAngle: -s.heading * .pi / 180)).concatenating(CGAffineTransform(translationX: rider.x, y: rider.y)), size)
+    }
 
     static func world(_ p: Point) -> CGPoint {
         let s = sin(min(max(p.lat, -85), 85) * .pi / 180)
@@ -48,14 +65,12 @@ public final class Painter {
 
     /// Draws into a context of 526 x 300 whose y axis points up, which is how iPhone picture buffers come.
     public func draw(_ s: Scene, in g: CGContext) {
-        let t = s.night ? Theme.night : Theme.day, w = CGFloat(Picture.width), h = CGFloat(Picture.height)
+        let t = s.night ? Theme.night : Theme.day, view: CGAffineTransform, size: Double
+        (view, size) = self.view(s)
         g.saveGState(); defer { g.restoreGState() }
         g.translateBy(x: 0, y: h); g.scaleBy(x: 1, y: -1)
         g.setFillColor(t.land); g.fill(CGRect(x: 0, y: 0, width: w, height: h)); g.setLineJoin(.round); g.setLineCap(.round)
 
-        let me = Self.world(s.at), size = Double(w) / s.metresAcross * 2 * .pi * 6_378_137 * cos(s.at.lat * .pi / 180) // pixels around the world
-        let view = CGAffineTransform(translationX: -me.x, y: -me.y).concatenating(CGAffineTransform(scaleX: size, y: size))
-            .concatenating(CGAffineTransform(rotationAngle: -s.heading * .pi / 180)).concatenating(CGAffineTransform(translationX: Self.rider.x, y: Self.rider.y))
         let ideal = Int((log2(size / 512) + 0.35).rounded(.down)), z = min(max(ideal, 0), files.map(\.maxZoom).max() ?? 14), n = Double(1 << z)
         let box = CGRect(x: 0, y: 0, width: w, height: h).applying(view.inverted())
         var tiles: [(Tile, CGAffineTransform)] = []
@@ -73,22 +88,24 @@ public final class Painter {
 
         for (kind, c) in [(Tile.Ground.built, t.built), (.green, t.green), (.sand, t.sand), (.ice, t.ice)] { fill(c) { $0.ground[kind.rawValue] } }
         fill(t.water) { $0.water }
-        let k = CGFloat(min(1.5, max(0.55, pow(900 / s.metresAcross, 0.45)))) // roads get wider as you zoom in
+        let across = s.metresAcross * 526 / Double(w) // as if on the dash, so both look alike
+        let k = CGFloat(min(1.5, max(0.55, pow(900 / (s.metresAcross * 526 / Double(w)), 0.45)))) // roads get wider as you zoom in
         line(t.river, 2.2 * k) { $0.rivers }
-        if s.metresAcross < 1600 { fill(t.building) { $0.buildings } }
+        if across < 1600 { fill(t.building) { $0.buildings } }
         line(t.rail, 1.6) { $0.rails }
         let widths: [CGFloat] = [1.8, 5, 8, 10.5, 12], colours = [t.path, t.small, t.medium, t.large, t.motorway]
         for r in Tile.Road.allCases {
-            if r == .path && s.metresAcross > 3000 || r == .small && s.metresAcross > 9000 { continue }
+            if r == .path && across > 3000 || r == .small && across > 9000 { continue }
             if r == .path { g.setLineDash(phase: 0, lengths: [4, 4]) } else { line(t.roadEdge, widths[r.rawValue] * k + 2) { $0.roads[r.rawValue] } }
             line(colours[r.rawValue], widths[r.rawValue] * k) { $0.roads[r.rawValue] }
             g.setLineDash(phase: 0, lengths: [])
         }
         if let route = s.route { draw(route, s, view, t, g, max(7, 9 * k)) }
-        arrow(g, t)
+        for m in s.marks { pin(picture(m, s), g) }
+        if s.arrow { arrow(g, t) }
 
-        var taken = [CGRect(x: Self.rider.x - 22, y: Self.rider.y - 24, width: 44, height: 48)]
-        chips(s, t, g, &taken); names(tiles, s, t, g, &taken)
+        var taken = [CGRect(x: rider.x - 22, y: rider.y - 24, width: 44, height: 48)]
+        if glass { chips(s, t, g, &taken) }; names(tiles, s, t, g, &taken)
     }
 
     private func tile(_ id: TileID) -> Tile? {
@@ -115,23 +132,22 @@ public final class Painter {
     }
 
     private func arrow(_ g: CGContext, _ t: Theme) {
-        let c = Self.rider, p = CGMutablePath()
+        let c = rider, p = CGMutablePath()
         p.addLines(between: [CGPoint(x: c.x, y: c.y - 19), CGPoint(x: c.x + 14, y: c.y + 14), CGPoint(x: c.x, y: c.y + 7), CGPoint(x: c.x - 14, y: c.y + 14)]); p.closeSubpath()
         g.addPath(p); g.setStrokeColor(Theme.c(0xFFFFFF)); g.setLineWidth(6); g.strokePath()
         g.addPath(p); g.setFillColor(Theme.c(0xD3341F)); g.fillPath()
     }
 
-    // MARK: Words
-
-    private func text(_ s: String, _ size: CGFloat, _ c: CGColor, bold: Bool = true) -> (CTLine, CGRect) {
-        let f = CTFontCreateUIFontForLanguage(bold ? .emphasizedSystem : .system, size, nil)!
-        let l = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, s as CFString, [kCTFontAttributeName: f, kCTForegroundColorAttributeName: c] as CFDictionary))
-        var a: CGFloat = 0, d: CGFloat = 0; let w = CTLineGetTypographicBounds(l, &a, &d, nil)
-        return (l, CGRect(x: 0, y: -a, width: CGFloat(w), height: a + d))
+    private func pin(_ p: CGPoint, _ g: CGContext) {
+        let q = CGMutablePath(); q.addArc(center: CGPoint(x: p.x, y: p.y - 18), radius: 10, startAngle: .pi * 0.85, endAngle: .pi * 0.15, clockwise: false); q.addLine(to: p); q.closeSubpath()
+        g.addPath(q); g.setStrokeColor(Theme.c(0xFFFFFF)); g.setLineWidth(5); g.strokePath(); g.addPath(q); g.setFillColor(Theme.c(0xD3341F)); g.fillPath()
+        g.setFillColor(Theme.c(0xFFFFFF)); g.fillEllipse(in: CGRect(x: p.x - 3.5, y: p.y - 21.5, width: 7, height: 7))
     }
 
-    /// `at` is the left end of the baseline.
-    private func put(_ l: CTLine, _ at: CGPoint, _ g: CGContext) { g.textMatrix = CGAffineTransform(scaleX: 1, y: -1); g.textPosition = at; CTLineDraw(l, g) }
+    // MARK: Words
+
+    private func text(_ s: String, _ size: CGFloat, _ c: CGColor, bold: Bool = true) -> (CTLine, CGRect) { Ink.text(s, size, c, bold: bold) }
+    private func put(_ l: CTLine, _ at: CGPoint, _ g: CGContext) { Ink.put(l, at, g) }
 
     private func chips(_ s: Scene, _ t: Theme, _ g: CGContext, _ taken: inout [CGRect]) {
         func chip(_ big: String, _ small: String, _ right: CGFloat, _ bottom: CGFloat) {
@@ -157,13 +173,13 @@ public final class Painter {
     private func names(_ tiles: [(Tile, CGAffineTransform)], _ s: Scene, _ t: Theme, _ g: CGContext, _ taken: inout [CGRect]) {
         let all = tiles.flatMap { tile, m in tile.names.map { ($0, $0.at.applying(m)) } }.sorted { ($0.0.rank, $0.0.text) < ($1.0.rank, $1.0.text) }
         var refs: Set<String> = [], count = 0
-        for (n, p) in all where count < 9 {
+        for (n, p) in all where count < (glass ? 9 : 26) {
             if n.kind == .ref, !refs.insert(n.text).inserted { continue }
             let l = text(n.text, n.kind == .ref ? 13 : n.kind == .place ? 17 : 15, n.kind == .ref ? t.chipText : t.text)
             guard l.1.width < 190 else { continue }
             let icon: CGFloat = n.kind == .fuel || n.kind == .pass || n.kind == .peak ? 20 : 0
             let r = CGRect(x: p.x - (l.1.width + icon) / 2 - 4, y: p.y - 10, width: l.1.width + icon + 8, height: 20)
-            guard Glass.shows(r, turnCard: s.route != nil), !taken.contains(where: { $0.intersects(r) }) else { if n.kind == .ref { refs.remove(n.text) }; continue }
+            guard glass ? Glass.shows(r, turnCard: s.turnCard) : CGRect(x: 4, y: 4, width: w - 8, height: h - 8).contains(r), !taken.contains(where: { $0.intersects(r) }) else { if n.kind == .ref { refs.remove(n.text) }; continue }
             taken.append(r.insetBy(dx: -3, dy: -2)); count += 1
             if n.kind == .ref { g.addPath(CGPath(roundedRect: r, cornerWidth: 5, cornerHeight: 5, transform: nil)); g.setFillColor(t.chip); g.fillPath() }
             if n.kind == .fuel { g.setFillColor(Theme.c(0x1E7A46)); g.fillEllipse(in: CGRect(x: r.minX + 2, y: r.midY - 8, width: 16, height: 16)); let f = text("F", 11, Theme.c(0xFFFFFF)); put(f.0, CGPoint(x: r.minX + 10 - f.1.width / 2, y: r.midY + 4), g) }
