@@ -25,6 +25,8 @@ public enum Page: Equatable, Sendable {
     /// A list to pick from with the joystick.
     case list(title: String, rows: [Row], chosen: Int)
     case message(title: String, text: String)
+    /// The rider's own photo, filling the glass.
+    case photo(CGImage)
 
     public func draw(night: Bool, turnCard: Bool, in g: CGContext) {
         let paper = night ? Theme.c(0x14171C) : Theme.c(0xF4F1EA), ink = night ? Theme.c(0xF1EEE6) : Theme.c(0x1B1A18), soft = night ? Theme.c(0xB4B0A6) : Theme.c(0x5C574D), accent = night ? Theme.c(0xFF6A52) : Theme.c(0xC22E1B)
@@ -51,6 +53,10 @@ public enum Page: Equatable, Sendable {
                 Ink.put(v.0, CGPoint(x: b - 14 - v.1.width, y: y + 32), g)
                 Ink.put(Ink.text(r.title, 24, c, fit: b - a - v.1.width - 42).0, CGPoint(x: a + 14, y: y + 32), g)
             }
+        case .photo(let i):
+            let k = max(CGFloat(Picture.width) / CGFloat(i.width), CGFloat(Picture.height) / CGFloat(i.height)), w = CGFloat(i.width) * k, h = CGFloat(i.height) * k
+            g.saveGState(); g.translateBy(x: 0, y: CGFloat(Picture.height)); g.scaleBy(x: 1, y: -1); g.interpolationQuality = .high
+            g.draw(i, in: CGRect(x: (CGFloat(Picture.width) - w) / 2, y: (CGFloat(Picture.height) - h) / 2, width: w, height: h)); g.restoreGState()
         case .message(let title, let text):
             centre(title, 32, 120, ink, x: turnCard ? mid : 262, fit: turnCard ? right - left : 400)
             var y: CGFloat = 158, line = ""; let fit: CGFloat = turnCard ? right - left : 400

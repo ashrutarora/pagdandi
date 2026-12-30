@@ -20,7 +20,7 @@ Pagdandi (पगडंडी) means a footpath.
 - **Spoken directions** in English and Hindi, over your music.
 - **Follow a GPX track**, and share every ride you record as one.
 - **Paste a Google Maps link** and ride there.
-- **Trip, weather and Apple Music pages**, a night map after sunset, and reconnecting by itself.
+- **Trip, weather, Apple Music and photo pages**, a night map after sunset, and reconnecting by itself.
 
 No account, no ads, no tracking.
 

@@ -4,13 +4,14 @@ import DashCore
 import DashLink
 import DashMap
 import Foundation
+import ImageIO
 import Roads
 
 struct Choice: Identifiable { var id: String { title }; var title: String, route: Route }
 
 /// The heart of the app: takes in locations and joystick presses, and decides what to show and say.
 final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
-    enum View: Int, CaseIterable { case map, trip, fuel, weather, music }
+    enum View: Int, CaseIterable { case map, trip, fuel, weather, music, photo }
 
     @Published private(set) var here: Guide.Fix?
     @Published private(set) var height = 0.0
@@ -29,6 +30,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var recent = Store.load("recent.json", [SavedPlace].self) ?? []
     @Published private(set) var saved = Store.load("saved.json", [SavedPlace].self) ?? []
     @Published private(set) var denied = false
+    @Published private(set) var photo = Ride.loadPhoto()
 
     let screen = DashScreen(), music = Music(), library = Library()
     private let gps = CLLocationManager(), voice = Voice(), calls = Calls(), session = DashSession(), work = DispatchQueue(label: "routes", qos: .userInitiated)
@@ -146,7 +148,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     func start(_ r: Route?) {
         plan += 1; route = r; guide = r.map { Guide($0, tongue: tongue) }; now = nil; choices = []; riding = true; view = .map; zoom = 1; log = log ?? RideLog()
-        locate(); background(true); if !settings.wifi.isEmpty, !demo { connect() }
+        locate(); background(true); if !settings.wifi.isEmpty, !demo, status == .off { connect() }
         if let h = here { moved(h) }
     }
 
@@ -172,6 +174,17 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: Dash
 
+    private static let photoFile = Store.folder.appendingPathComponent("photo.jpg")
+    private static func loadPhoto() -> CGImage? { (try? Data(contentsOf: photoFile)).flatMap(small) }
+    /// Photos are far larger than the dash, so only a small copy is kept.
+    private static func small(_ d: Data) -> CGImage? {
+        CGImageSourceCreateWithData(d as CFData, nil).flatMap { CGImageSourceCreateThumbnailAtIndex($0, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 1100] as CFDictionary) }
+    }
+    func set(photo d: Data?) {
+        photo = d.flatMap(Self.small); try? FileManager.default.removeItem(at: Self.photoFile); if view == .photo { view = .map }; refresh()
+        if let p = photo, let o = CGImageDestinationCreateWithURL(Self.photoFile as CFURL, "public.jpeg" as CFString, 1, nil) { CGImageDestinationAddImage(o, p, nil); CGImageDestinationFinalize(o) }
+    }
+
     func connect() { guard !settings.wifi.isEmpty else { return }; locate(); background(true); session.start(wifi: settings.wifi.trimmingCharacters(in: .whitespaces), phone: "Pagdandi") }
     func disconnect() { session.stop(); if !riding { background(false) } }
 
@@ -180,7 +193,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
         viewSince = Date()
         switch (view, s) {
         case (_, .down):
-            var i = view.rawValue; repeat { i = (i + 1) % View.allCases.count; view = View(rawValue: i)! } while view == .music && !music.on || view == .weather && weather == nil
+            var i = view.rawValue; repeat { i = (i + 1) % View.allCases.count; view = View(rawValue: i)! } while view == .music && !music.on || view == .weather && weather == nil || view == .photo && photo == nil
             if view == .fuel { loadFuel() }
         case (.map, .left): zoom = min(8, zoom * 1.5)
         case (.map, .right): zoom = max(0.35, zoom / 1.5)
@@ -236,6 +249,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
             s.page = .figures(title: "Trip", big: "\(kmh)", unit: "km/h", rows: a ?? [.init("ridden", Self.far(log?.metres ?? 0)), .init("height", "\(Int(height)) m")])
         case .fuel: s.page = fuel.isEmpty ? .message(title: "No fuel found", text: "Nothing within 100 km on this map") : .list(title: "Fuel nearby", rows: fuel.map { .init($0.name, Self.far($0.away ?? 0)) }, chosen: chosen)
         case .weather: if let w = weather { s.page = .figures(title: "Weather here", big: "\(w.degrees)°", unit: w.words, rows: [.init("rain, 3 h", "\(w.rain)%"), .init("wind", "\(w.wind) km/h")]) }
+        case .photo: if let p = photo { s.page = .photo(p) }
         case .music: s.page = music.song.map { .message(title: $0.title.isEmpty ? "Unknown song" : $0.title, text: $0.artist + ($0.playing ? "" : " (paused)")) } ?? .message(title: "No music", text: "Play something in Apple Music")
         }
         screen.set(s)

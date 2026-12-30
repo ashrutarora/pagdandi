@@ -1,5 +1,6 @@
 import DashCore
 import DashLink
+import PhotosUI
 import Roads
 import SwiftUI
 import UniformTypeIdentifiers
@@ -187,16 +188,20 @@ struct RidesScreen: View {
 
 struct SettingsScreen: View {
     @ObservedObject var ride: Ride
+    @Keep private var chosen: PhotosPickerItem?
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             Form {
                 Section { Toggle("Avoid unpaved roads", isOn: $ride.settings.avoidUnpaved); Toggle("Avoid ferries", isOn: $ride.settings.avoidFerries); Toggle("Use expressways", isOn: $ride.settings.expressways) } header: { Text("Routes") } footer: { Text("Motorcycles are banned on most Indian expressways, so they are off by default.") }
                 Section("Voice") { Toggle("Speak directions", isOn: $ride.settings.voice); Picker("Language", selection: $ride.settings.tongue) { Text("English").tag("en-IN"); Text("हिन्दी").tag("hi-IN") } }
-                Section { Picker("Colours", selection: $ride.settings.light) { Text("By sunset").tag("auto"); Text("Day").tag("day"); Text("Night").tag("night") }; Toggle("Speed and height on the map", isOn: $ride.settings.speed) } header: { Text("Dash") }
+                Section { Picker("Colours", selection: $ride.settings.light) { Text("By sunset").tag("auto"); Text("Day").tag("day"); Text("Night").tag("night") }; Toggle("Speed and height on the map", isOn: $ride.settings.speed)
+                    PhotosPicker(ride.photo == nil ? "Add a photo page" : "Change the photo page", selection: $chosen, matching: .images)
+                    if ride.photo != nil { Button("Remove the photo", role: .destructive) { ride.set(photo: nil) } }
+                } header: { Text("Dash") }
                 Section { Toggle("Weather page", isOn: $ride.settings.weather); Toggle("Apple Music page", isOn: $ride.settings.music) } footer: { Text("Weather comes from Open-Meteo, which is sent your position to about a kilometre. Spotify and other music apps do not let an iPhone app see what they play.") }
                 Section { Text("Set your route before you ride, and keep your eyes on the road. Maps can be wrong and roads close.") }
-            }.formStyle(.grouped).navigationTitle("Settings").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            }.formStyle(.grouped).navigationTitle("Settings").onChange(of: chosen) { _, c in Task { @MainActor in if let d = try? await c?.loadTransferable(type: Data.self) { ride.set(photo: d) } } }.toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
 }
