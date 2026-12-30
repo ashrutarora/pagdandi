@@ -1,5 +1,6 @@
 import DashCore
 import Foundation
+import PagdandiApp
 import Roads
 
 func sharing() {
@@ -10,6 +11,15 @@ func sharing() {
     p("geo:0,0?q=15.5,73.8(Goa)", 15.5, 73.8, nil, "geo link"); p("12.9716, 77.5946", 12.9716, 77.5946, nil, "plain numbers")
     check(SharedPlace.read("https://maps.app.goo.gl/abc") == .follow(URL(string: "https://maps.app.goo.gl/abc")!), "short link")
     check(SharedPlace.read("https://www.google.com/maps/place/Nandi+Hills") == .words("Nandi Hills") && SharedPlace.read("https://evil.example/?q=1.0,2.0") == nil, "name only, and unknown sites")
+}
+
+/// A downloaded file must unpack exactly, and a cut-off one must be refused.
+func unpacking() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pagdandi-check-\(getpid())"); try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(at: dir) }
+    let whole = Data((0..<3_000_000).map { UInt8(truncatingIfNeeded: $0 / 7 ^ $0 / 1000) }), packed = try! (whole as NSData).compressed(using: .lzfse) as Data
+    let a = dir.appendingPathComponent("a.lzfse"), to = dir.appendingPathComponent("a.roads")
+    try! packed.write(to: a); check(Library.place(a, to, whole.count, packed: true) && (try? Data(contentsOf: to)) == whole, "unpacks a download")
+    try! packed.prefix(packed.count / 2).write(to: a); check(!Library.place(a, to, whole.count, packed: true) && (try? Data(contentsOf: to)) == whole, "refuses a cut-off download and keeps the old file")
 }
 
 /// Rides planned routes on real map data. Needs a road file: swift run checks <northern.roads>

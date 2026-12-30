@@ -56,6 +56,7 @@ You can see all of it at home first: plan a route and press **Preview**.
 - Maps cover India only for now. `tools/packs.sh` builds other places.
 - Routes are as good as OpenStreetMap. There is no live traffic, and no news of closed passes or landslides.
 - Arrival times are estimates from the kind of road and how much it bends.
+- Unpaved roads are only known where someone has mapped the surface.
 - Turns banned by more than one junction at once are not understood.
 - Shared Google Maps links that carry only a name are looked up by that name.
 - There is no Android version yet.

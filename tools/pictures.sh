@@ -10,13 +10,13 @@ shot() { # name seconds settings...
   name=$1; wait=$2; shift 2; xcrun simctl terminate "$phone" $id 2>/dev/null || true
   env "$@" xcrun simctl launch "$phone" $id > /dev/null; sleep "$wait"; xcrun simctl io "$phone" screenshot "$out/$name.png" > /dev/null
 }
-at=SIMCTL_CHILD_PAGDANDI_AT=12.9716,77.5946; to="SIMCTL_CHILD_PAGDANDI_TO=13.3702,77.6835 SIMCTL_CHILD_PAGDANDI_NAME=Nandi_Hills"
+at=SIMCTL_CHILD_PAGDANDI_AT=12.9716,77.5946; to="SIMCTL_CHILD_PAGDANDI_TO=13.2437,77.7172 SIMCTL_CHILD_PAGDANDI_NAME=Devanahalli"
 shot 1-welcome 12 $at
 mkdir -p "$home/Maps"; cp "$maps"/* "$home/Maps/" 2>/dev/null || true
 shot 2-home 8 $at
 shot 3-routes 10 $at $to
 shot 4-riding 12 $at $to SIMCTL_CHILD_PAGDANDI_RIDE=800
-xcrun simctl ui "$phone" appearance dark; shot 5-night 12 $at $to SIMCTL_CHILD_PAGDANDI_RIDE=30000 ; xcrun simctl ui "$phone" appearance light
+xcrun simctl ui "$phone" appearance dark; shot 5-night 12 $at $to SIMCTL_CHILD_PAGDANDI_RIDE=20000 ; xcrun simctl ui "$phone" appearance light
 for s in search maps dash rides settings; do shot 6-$s 8 $at SIMCTL_CHILD_PAGDANDI_SHEET=$s; done
 ls "$out"; xcrun simctl spawn "$phone" log show --last 5m --predicate 'process == "Pagdandi" AND messageType == fault' 2>/dev/null | tail -20 || true
 find ~/Library/Logs/DiagnosticReports -name 'Pagdandi*' | head | tee /tmp/crashes; [ ! -s /tmp/crashes ] || { cat $(head -1 /tmp/crashes) | head -80; exit 1; }

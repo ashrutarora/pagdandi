@@ -26,7 +26,7 @@ let package = Package(
         // Shows the phone screens in a Mac window and saves a picture of them.
         .executableTarget(name: "trial", dependencies: ["PagdandiApp"]),
         // Tests as a plain program, because Apple's command line tools alone cannot run XCTest.
-        .executableTarget(name: "checks", dependencies: ["DashCore", "DashLink", "DashMap", "Roads"]),
+        .executableTarget(name: "checks", dependencies: ["DashCore", "DashLink", "DashMap", "Roads", "PagdandiApp"]),
     ],
     swiftLanguageModes: [.v5]
 )

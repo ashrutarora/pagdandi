@@ -130,7 +130,7 @@ struct DashScreenSetup: View {
                         #endif
                 } header: { Text("Set up once") } footer: { Text("Type the name exactly. The dash checks it before it lets the phone in.") }
                 Section {
-                    LabeledContent("Status", value: ride.status.words(named: !ride.settings.wifi.isEmpty))
+                    LabeledContent("Status", value: ride.status.words(named: true))
                     if ride.status == .off { Button("Connect") { ride.connect() }.disabled(ride.settings.wifi.isEmpty) } else { Button("Disconnect") { ride.disconnect() } }
                 }
                 Section("Joystick") {

@@ -51,13 +51,13 @@ struct MainScreen: View {
         .onChange(of: ride.choices.map(\.route.metres)) { _, _ in picked = 0; frame() }
         .onChange(of: ride.riding) { _, on in if on { centre = nil; across = 1200 } }
         .sheet(item: $sheet) { s in
-            switch s {
+            Group { switch s {
             case .search: SearchScreen(ride: ride, adding: !ride.stops.isEmpty)
             case .maps: MapsScreen(library: library)
             case .dash: DashScreenSetup(ride: ride)
             case .rides: RidesScreen(ride: ride)
             case .settings: SettingsScreen(ride: ride)
-            }
+            } }.tint(Look.red)
         }
         .confirmationDialog("End this ride?", isPresented: $ending, titleVisibility: .visible) { Button("End ride", role: .destructive) { ride.finish() } }
     }
@@ -157,7 +157,7 @@ struct MainScreen: View {
 
 extension DashSession.Status {
     func words(named: Bool) -> String {
-        switch self { case .off: return named ? "Not connected" : "Set up once, then it connects by itself"; case .searching: return "Looking for the dash"; case .pairing: return "Connecting"; case .showing: return "Connected"; case .wrongName: return "The Wi-Fi name does not match the dash"; case .noWifi: return "Join the dash's Wi-Fi first" }
+        switch self { case .off: return named ? "Not connected" : "Set up once for your bike"; case .searching: return "Looking for the dash"; case .pairing: return "Connecting"; case .showing: return "Connected"; case .wrongName: return "The Wi-Fi name does not match the dash"; case .noWifi: return "Join the dash's Wi-Fi first" }
     }
 }
 

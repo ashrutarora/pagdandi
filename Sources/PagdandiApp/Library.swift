@@ -14,7 +14,7 @@ struct Pack: Codable, Identifiable, Equatable {
 }
 
 /// Maps kept on the phone, and downloads that carry on when the app is closed.
-final class Library: NSObject, ObservableObject, URLSessionDownloadDelegate {
+package final class Library: NSObject, ObservableObject, URLSessionDownloadDelegate {
     @Published private(set) var maps: [MapFile] = []
     @Published private(set) var packs = Store.load("packs.json", [Pack].self) ?? []
     @Published private(set) var progress: [String: Double] = [:]
@@ -33,7 +33,7 @@ final class Library: NSObject, ObservableObject, URLSessionDownloadDelegate {
         return URLSession(configuration: c, delegate: self, delegateQueue: nil)
     }()
 
-    override init() { super.init(); var f = folder, v = URLResourceValues(); v.isExcludedFromBackup = true; try? f.setResourceValues(v); open(); resume() }
+    package override init() { super.init(); var f = folder, v = URLResourceValues(); v.isExcludedFromBackup = true; try? f.setResourceValues(v); open(); resume() }
 
     var hasMaps: Bool { !maps.isEmpty && !roadFiles.isEmpty }
 
@@ -72,7 +72,7 @@ final class Library: NSObject, ObservableObject, URLSessionDownloadDelegate {
     private func resume() { web.getAllTasks { t in DispatchQueue.main.async { for x in t { if let id = x.taskDescription?.split(separator: "|").first { self.progress[String(id)] = 0 } } } } }
     static func size(_ b: Int) -> String { ByteCountFormatter.string(fromByteCount: Int64(b), countStyle: .file) }
 
-    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+    package func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didWriteData: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
         guard let id = t.taskDescription?.split(separator: "|").first.map(String.init) else { return }
         s.getAllTasks { all in
             let mine = all.filter { $0.taskDescription?.hasPrefix(id + "|") == true }, got = mine.reduce(Int64(0)) { $0 + $1.countOfBytesReceived }
@@ -82,19 +82,19 @@ final class Library: NSObject, ObservableObject, URLSessionDownloadDelegate {
         }
     }
 
-    func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo at: URL) {
+    package func urlSession(_ s: URLSession, downloadTask t: URLSessionDownloadTask, didFinishDownloadingTo at: URL) {
         guard let d = t.taskDescription?.split(separator: "|").map(String.init), d.count == 3, let size = Int(d[2]) else { return }
         let to = folder.appendingPathComponent(d[1]), ok = (t.response as? HTTPURLResponse)?.statusCode == 200 && Self.place(at, to, size, packed: t.originalRequest?.url?.pathExtension == "lzfse")
         DispatchQueue.main.async { if !ok { self.problem = "\(d[1]) did not arrive whole. Try again."; self.progress[d[0]] = nil }; self.open(); if let p = self.packs.first(where: { $0.id == d[0] }), self.has(p) { self.progress[d[0]] = nil } }
     }
-    func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
+    package func urlSession(_ s: URLSession, task t: URLSessionTask, didCompleteWithError e: Error?) {
         guard let e, (e as? URLError)?.code != .cancelled, let id = t.taskDescription?.split(separator: "|").first.map(String.init) else { return }
         DispatchQueue.main.async { self.progress[id] = nil; self.problem = "The download stopped: \(e.localizedDescription)" }
     }
-    func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) { DispatchQueue.main.async { Self.wake?(); Self.wake = nil } }
+    package func urlSessionDidFinishEvents(forBackgroundURLSession s: URLSession) { DispatchQueue.main.async { Self.wake?(); Self.wake = nil } }
 
     /// Unpacks piece by piece into a side file and moves it into place only when the size is right.
-    static func place(_ from: URL, _ to: URL, _ size: Int, packed: Bool) -> Bool {
+    package static func place(_ from: URL, _ to: URL, _ size: Int, packed: Bool) -> Bool {
         let side = to.appendingPathExtension("part"), fm = FileManager.default; try? fm.removeItem(at: side)
         if packed {
             guard fm.createFile(atPath: side.path, contents: nil), let i = try? FileHandle(forReadingFrom: from), let o = try? FileHandle(forWritingTo: side) else { return false }
