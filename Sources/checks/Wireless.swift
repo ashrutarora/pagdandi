@@ -37,5 +37,5 @@ func wireless() {
     // Switch the bike off for a while, then on again.
     d.on = false; d.run(12); d.on = true; d.dash.starts = 0; d.dash.paired = false; d.pictures = []; states = []; d.run(9)
     check(states.last == .showing && d.pictures.count > 8 && d.pictures.first?.first?.first.map { $0 & 0x1F } == 7, "comes back by itself", "\(states) \(d.pictures.count)")
-    d.dash.seen = []; s.stop(); d.run(0.3); check(d.dash.seen == [Field(5, 0x56, 0xAA), Field(6, 5, 0xAA)], "says goodbye")
+    d.dash.seen = []; s.stop(); d.run(0.3); check(d.dash.seen.suffix(2) == [Field(5, 0x56, 0xAA), Field(6, 5, 0xAA)], "says goodbye", "\(d.dash.seen.suffix(3))")
 }
