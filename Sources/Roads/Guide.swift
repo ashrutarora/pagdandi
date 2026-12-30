@@ -32,6 +32,8 @@ public enum Tongue: String, CaseIterable, Sendable {
     func now(_ s: Step, then: Step?) -> String { let a = action(s), f = self == .hindi ? a : a.prefix(1).uppercased() + a.dropFirst(); return f + (then.map { self == .hindi ? ", फिर \(action($0))" : ", then \(action($0))" } ?? "") }
     func carryOn(_ m: Double) -> String { self == .hindi ? "\(distance(m)) तक सीधे चलते रहें" : "Continue for \(distance(m))" }
     var arrived: String { self == .hindi ? "आप पहुँच गए हैं" : "You have arrived" }
+    public var closedAhead: String { self == .hindi ? "आगे रास्ता बंद है, नया रास्ता ढूँढ रहे हैं" : "Road closed ahead. Finding a new route" }
+    public var slowAhead: String { self == .hindi ? "आगे जाम है, बेहतर रास्ता देख रहे हैं" : "Slow traffic ahead. Looking for a better route" }
     public var rerouting: String { self == .hindi ? "नया रास्ता ढूँढ रहे हैं" : "Finding a new route" }
 }
 

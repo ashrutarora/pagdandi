@@ -7,7 +7,8 @@ import Foundation
 import ImageIO
 import Roads
 
-struct Choice: Identifiable { var id: String { title }; var title: String, route: Route }
+struct Choice: Identifiable { var id: String { title }; var title: String, route: Route; /// nil when there was no live traffic.
+    var delay: Double?, closed = 0 }
 
 /// The heart of the app: takes in locations and joystick presses, and decides what to show and say.
 final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
@@ -20,6 +21,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var stops: [SavedPlace] = []
     @Published private(set) var choices: [Choice] = []
     @Published private(set) var planning = false
+    @Published var trafficKey = Secret.get("tomtom") ?? "" { didSet { Secret.set("tomtom", trafficKey.trimmingCharacters(in: .whitespaces)) } }
     @Published var problem: String?
     @Published private(set) var riding = false
     @Published private(set) var demo = false
@@ -35,7 +37,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
     let screen = DashScreen(), music = Music(), library = Library()
     private let gps = CLLocationManager(), voice = Voice(), calls = Calls(), session = DashSession(), work = DispatchQueue(label: "routes", qos: .userInitiated)
     private(set) var route: Route?
-    private var guide: Guide?, zoom = 1.0, fuel: [Place] = [], chosen = 0, whole: Date?, rerouting = false, asked = Date.distantPast, plan = 0, bag = Set<AnyCancellable>(), demoTimer: Timer?, demoAt = 0.0, viewSince = Date()
+    private var guide: Guide?, zoom = 1.0, fuel: [Place] = [], chosen = 0, whole: Date?, rerouting = false, asked = Date.distantPast, plan = 0, bag = Set<AnyCancellable>(), demoTimer: Timer?, demoAt = 0.0, viewSince = Date(), incidents: [Incident] = [], checked = Date.distantPast, handled = Set<String>()
 
     override init() {
         super.init()
@@ -61,7 +63,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
         $choices.filter { !$0.isEmpty }.first().sink { [weak self] c in DispatchQueue.main.async { self?.startDemo(c[0].route); self?.demoAt = d; self?.demoStep(); if let v = e["PAGDANDI_VIEW"].flatMap(Int.init) { for _ in 0..<v { self?.stick(.down) } } } }.store(in: &bag)
     }
 
-    private func apply() { voice.on = settings.voice; guide?.tongue = tongue; if settings.music { music.begin() }; refresh() }
+    private func apply() { voice.on = settings.voice; guide?.tongue = tongue; music.use(Music.Source(rawValue: settings.music) ?? .none, spotifyID: settings.spotifyID.trimmingCharacters(in: .whitespaces)); refresh() }
     private var tongue: Tongue { Tongue(rawValue: settings.tongue) ?? .english }
 
     // MARK: Location
@@ -92,7 +94,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
             let d = Calendar.current.dateComponents([.hour, .minute], from: Date()), u = g.update(f, minute: d.hour! * 60 + d.minute!)
             now = u; for s in u.say { voice.say(s, tongue) }
             session.show(card: u.card)
-            if u.needsRoute, !g.route.fixed { reroute(f) }
+            if u.needsRoute, !g.route.fixed { reroute(f) } else { watchTraffic(f) }
         }
         if settings.weather, !demo, status == .showing || riding { freshWeather(f.at) }
         refresh()
@@ -116,30 +118,56 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func planRoutes() {
         guard let from = here?.at else { problem = "Waiting for your location. Try again in a moment."; return }
         guard let f = library.roads(from, stops.last!.at) else { problem = "Download a map that covers this ride first."; return }
-        plan += 1; let mine = plan, to = stops.map(\.at), base = settings.options; planning = true; choices = []; problem = nil
-        work.async {
+        plan += 1; let mine = plan, to = stops.map(\.at), base = settings.options, key = liveKey; planning = true; choices = []; problem = nil
+        func routes(_ live: Conditions) -> ([Choice], Error?) {
             var out: [Choice] = [], why: Error?
             for (title, quiet) in [("Fastest", false), ("Quieter roads", true)] {
                 var o = base; o.quietRoads = quiet
-                do { let r = try Router(f).route(from, through: to, options: o); if out.allSatisfy({ abs($0.route.metres - r.metres) > 300 }) { out.append(Choice(title: title, route: r)) } } catch { why = error }
+                do { let r = try Router(f, live: live).route(from, through: to, options: o); if out.allSatisfy({ abs($0.route.metres - r.metres) > 300 }) { out.append(Choice(title: title, route: r)) } } catch { why = error }
             }
-            DispatchQueue.main.async {
-                guard mine == self.plan else { return }
-                self.planning = false; self.choices = out
-                if out.isEmpty { self.problem = Self.words(why) }
+            return (out, why)
+        }
+        work.async {
+            let (first, why) = routes(Conditions())
+            func finish(_ c: [Choice], _ i: [Incident]) { DispatchQueue.main.async { guard mine == self.plan else { return }; self.planning = false; self.incidents = i; self.choices = c; if c.isEmpty { self.problem = Self.words(why) } } }
+            guard let key, let t = first.first?.route.track else { finish(first, []); return }
+            // Look at the traffic along the first answer, then plan again knowing it.
+            Task {
+                guard let seen = await Traffic.fetch(t, from: 0, to: 360_000, key: key) else { finish(first, []); return }
+                self.work.async {
+                    var again = routes(Conditions(seen, on: f)).0
+                    if again.isEmpty { again = first } // every way is closed: show the road, and say so
+                    finish(again.map { c in var c = c; let hits = seen.filter { c.route.meets($0, after: 0) != nil }; c.delay = hits.reduce(0) { $0 + $1.delay }; c.closed = hits.filter(\.closed).count; return c }, seen)
+                }
             }
         }
     }
+    private var liveKey: String? { let k = trafficKey.trimmingCharacters(in: .whitespaces); return settings.traffic && !k.isEmpty && !demo ? k : nil }
+
+    /// Every five minutes on a ride, looks 60 km ahead. A closure, or five minutes of new delay, means planning again.
+    private func watchTraffic(_ f: Guide.Fix) {
+        guard let key = liveKey, let r = route, !r.fixed, let u = now, !rerouting, Date().timeIntervalSince(checked) > 300 else { return }
+        checked = Date(); let mine = plan
+        Task { @MainActor in
+            guard let seen = await Traffic.fetch(r.track, from: u.done, to: u.done + 60_000, key: key), mine == self.plan, self.riding, self.route?.metres == r.metres, let at = self.here else { return }
+            self.incidents = seen
+            let new = seen.filter { !self.handled.contains($0.id) && r.meets($0, after: (self.now?.done ?? u.done) + 100) != nil }
+            guard new.contains(where: \.closed) || new.reduce(0, { $0 + $1.delay }) >= 300 else { return }
+            self.handled.formUnion(new.map(\.id)); self.reroute(at, why: new.contains(where: \.closed) ? self.tongue.closedAhead : self.tongue.slowAhead)
+        }
+    }
+
     static func words(_ e: Error?) -> String {
         switch e as? Router.Failure { case .startFarFromRoad: return "You are more than 3 km from any road on this map."; case .endFarFromRoad: return "That place is more than 3 km from any road on this map."; default: return "No way there by motorcycle on this map." }
     }
 
-    private func reroute(_ f: Guide.Fix) {
+    private func reroute(_ f: Guide.Fix, why: String? = nil) {
         guard !rerouting, let r = route, let u = now, let file = library.roads(f.at, r.track.points.last!) else { return }
-        rerouting = true; voice.say(tongue.rerouting, tongue)
-        let to = r.stops.filter { $0 > u.done + 50 }.map { r.track.at($0) }, o = settings.options, mine = plan
+        rerouting = true; voice.say(why ?? tongue.rerouting, tongue)
+        let to = r.stops.filter { $0 > u.done + 50 }.map { r.track.at($0) }, o = settings.options, mine = plan, seen = incidents
         work.async {
-            let n = try? Router(file).route(f.at, through: to, heading: f.speed > 2 ? f.course : nil, options: o)
+            func go(_ c: Conditions) -> Route? { try? Router(file, live: c).route(f.at, through: to, heading: f.speed > 2 ? f.course : nil, options: o) }
+            let n = go(Conditions(seen, on: file)) ?? go(Conditions())
             DispatchQueue.main.async { self.rerouting = false; if let n, self.riding, mine == self.plan { self.route = n; self.guide = Guide(n, tongue: self.tongue); self.refresh() } }
         }
     }
@@ -147,7 +175,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
     // MARK: Riding
 
     func start(_ r: Route?) {
-        plan += 1; route = r; guide = r.map { Guide($0, tongue: tongue) }; now = nil; choices = []; riding = true; view = .map; zoom = 1; log = log ?? RideLog()
+        plan += 1; route = r; guide = r.map { Guide($0, tongue: tongue) }; now = nil; choices = []; riding = true; view = .map; zoom = 1; log = log ?? RideLog(); handled = Set(incidents.map(\.id)); checked = Date()
         locate(); background(true); if !settings.wifi.isEmpty, !demo, status == .off { connect() }
         if let h = here { moved(h) }
     }
@@ -250,7 +278,7 @@ final class Ride: NSObject, ObservableObject, CLLocationManagerDelegate {
         case .fuel: s.page = fuel.isEmpty ? .message(title: "No fuel found", text: "Nothing within 100 km on this map") : .list(title: "Fuel nearby", rows: fuel.map { .init($0.name, Self.far($0.away ?? 0)) }, chosen: chosen)
         case .weather: if let w = weather { s.page = .figures(title: "Weather here", big: "\(w.degrees)°", unit: w.words, rows: [.init("rain, 3 h", "\(w.rain)%"), .init("wind", "\(w.wind) km/h")]) }
         case .photo: if let p = photo { s.page = .photo(p) }
-        case .music: s.page = music.song.map { .message(title: $0.title.isEmpty ? "Unknown song" : $0.title, text: $0.artist + ($0.playing ? "" : " (paused)")) } ?? .message(title: "No music", text: "Play something in Apple Music")
+        case .music: s.page = music.song.map { .message(title: $0.title.isEmpty ? "Unknown song" : $0.title, text: $0.artist + ($0.playing ? "" : " (paused)")) } ?? .message(title: "No music", text: settings.music == "spotify" ? "Play something in Spotify" : "Play something in Apple Music")
         }
         screen.set(s)
     }

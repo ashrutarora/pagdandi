@@ -186,6 +186,25 @@ struct RidesScreen: View {
     private func file(_ r: RideLog) -> URL? { let u = FileManager.default.temporaryDirectory.appendingPathComponent("Ride \(Int(r.started.timeIntervalSince1970)).gpx"); if !FileManager.default.fileExists(atPath: u.path) { try? r.gpx.write(to: u, atomically: true, encoding: .utf8) }; return u }
 }
 
+struct MusicSettings: View {
+    @ObservedObject var ride: Ride
+    @ObservedObject var spotify: Spotify
+    var body: some View {
+        Section {
+            Picker("Player", selection: $ride.settings.music) { Text("None").tag("none"); Text("Spotify").tag("spotify"); Text("Apple Music").tag("apple") }
+            if ride.settings.music == "spotify" {
+                if spotify.signedIn { LabeledContent("Spotify", value: "Signed in"); Button("Sign out", role: .destructive) { spotify.signOut() } }
+                else {
+                    TextField("Spotify Client ID", text: $ride.settings.spotifyID).autocorrectionDisabled()
+                    Button("Sign in to Spotify") { spotify.signIn(ride.settings.spotifyID.trimmingCharacters(in: .whitespaces)) }.disabled(ride.settings.spotifyID.count < 20)
+                    Link("Make a Client ID", destination: URL(string: "https://developer.spotify.com/dashboard")!)
+                }
+                if let p = spotify.problem { Text(p).foregroundStyle(Look.red) }
+            }
+        } header: { Text("Music") } footer: { if ride.settings.music == "spotify" { Text("On Spotify's page, create an app and add the redirect address pagdandi://spotify. This needs Spotify Premium, and mobile data while you ride.") } }
+    }
+}
+
 struct SettingsScreen: View {
     @ObservedObject var ride: Ride
     @Keep private var chosen: PhotosPickerItem?
@@ -199,7 +218,12 @@ struct SettingsScreen: View {
                     PhotosPicker(ride.photo == nil ? "Add a photo page" : "Change the photo page", selection: $chosen, matching: .images)
                     if ride.photo != nil { Button("Remove the photo", role: .destructive) { ride.set(photo: nil) } }
                 } header: { Text("Dash") }
-                Section { Toggle("Weather page", isOn: $ride.settings.weather); Toggle("Apple Music page", isOn: $ride.settings.music) } footer: { Text("Weather comes from Open-Meteo, which is sent your position to about a kilometre. Spotify and other music apps do not let an iPhone app see what they play.") }
+                Section { Toggle("Weather page", isOn: $ride.settings.weather) } footer: { Text("Weather comes from Open-Meteo, which is sent your position to about a kilometre.") }
+                MusicSettings(ride: ride, spotify: ride.music.spotify)
+                Section {
+                    Toggle("Live traffic and closures", isOn: $ride.settings.traffic)
+                    if ride.settings.traffic { SecureField("TomTom key", text: $ride.trafficKey).autocorrectionDisabled(); Link("Get a free key from TomTom", destination: URL(string: "https://developer.tomtom.com")!) }
+                } header: { Text("Traffic") } footer: { Text("Needs mobile data and your own key. TomTom is sent the area around your route. Small mountain roads are often not covered, so ask locally about closed passes.") }
                 Section { Text("Set your route before you ride, and keep your eyes on the road. Maps can be wrong and roads close.") }
             }.formStyle(.grouped).navigationTitle("Settings").onChange(of: chosen) { _, c in Task { @MainActor in if let d = try? await c?.loadTransferable(type: Data.self) { ride.set(photo: d) } } }.toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

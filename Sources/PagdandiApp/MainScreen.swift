@@ -130,7 +130,9 @@ struct MainScreen: View {
             ForEach(Array(ride.choices.enumerated()), id: \.offset) { i, c in
                 Button { picked = i; frame() } label: {
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) { Text(c.title).font(.headline); Text(Ride.far(c.route.metres) + (c.route.unpaved > 300 ? ", \(Ride.far(c.route.unpaved)) unpaved" : "")).font(.subheadline).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading, spacing: 2) { Text(c.title).font(.headline); Text(Ride.far(c.route.metres) + (c.route.unpaved > 300 ? ", \(Ride.far(c.route.unpaved)) unpaved" : "")).font(.subheadline).foregroundStyle(.secondary)
+                            if c.closed > 0 { Text("Part of this road is reported closed").font(.subheadline.weight(.semibold)).foregroundStyle(Look.red) }
+                            else if let d = c.delay { Text(d >= 60 ? "\(Ride.long(d)) of traffic delay" : "No reported delays").font(.subheadline).foregroundStyle(d >= 300 ? Look.red : .secondary) } }
                         Spacer(); Text(Ride.long(c.route.seconds)).font(.title3.bold()).monospacedDigit()
                     }.padding(12).background(Look.red.opacity(i == picked ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous)).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityAddTraits(i == picked ? .isSelected : [])

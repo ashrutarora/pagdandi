@@ -47,44 +47,77 @@ struct Weather: Equatable {
     }
 }
 
-/// Apple Music only: iPhones do not let one app see or control what another app, such as Spotify, is playing.
+/// The song on the dash, from Spotify or Apple Music. iPhones do not let an app see what any other player is doing,
+/// but Spotify has its own way in.
+/// Used from the main thread only.
 final class Music: ObservableObject {
-    struct Song: Equatable { var title: String, album: String, artist: String, playing: Bool }
+    enum Source: String { case none, spotify, apple }
+    typealias Song = SpotifyTalk.Song
     @Published private(set) var song: Song?
-    private(set) var on = false
+    private(set) var source = Source.none
+    let spotify = Spotify()
+    var on: Bool { source == .apple || source == .spotify && spotify.signedIn }
     #if os(iOS)
     private var player: MPMusicPlayerController { .systemMusicPlayer }
+    private var watching = false
     #endif
 
-    func begin() {
+    func use(_ s: Source, spotifyID: String) {
+        if s != source { source = s; song = nil; spotify.end() }
+        spotify.onSong = { [weak self] in if self?.source == .spotify { self?.song = $0 } }
+        if s == .spotify { spotify.begin(spotifyID) }
         #if os(iOS)
-        guard !on else { return }
-        MPMediaLibrary.requestAuthorization { s in DispatchQueue.main.async {
-            guard s == .authorized else { return }
-            self.on = true; self.player.beginGeneratingPlaybackNotifications(); self.read()
+        guard s == .apple else { return }
+        MPMediaLibrary.requestAuthorization { a in DispatchQueue.main.async {
+            guard a == .authorized, !self.watching else { self.read(); return }
+            self.watching = true; self.player.beginGeneratingPlaybackNotifications(); self.read()
             for n in [Notification.Name.MPMusicPlayerControllerNowPlayingItemDidChange, .MPMusicPlayerControllerPlaybackStateDidChange] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { [weak self] _ in self?.read() } }
         } }
         #endif
     }
     private func read() {
         #if os(iOS)
-        song = player.nowPlayingItem.map { Song(title: $0.title ?? "", album: $0.albumTitle ?? "", artist: $0.artist ?? "", playing: player.playbackState == .playing) }
+        if source == .apple, watching { song = player.nowPlayingItem.map { Song(title: $0.title ?? "", album: $0.albumTitle ?? "", artist: $0.artist ?? "", playing: player.playbackState == .playing) } }
         #endif
     }
     func next() {
+        if source == .spotify { spotify.next(); return }
         #if os(iOS)
         player.skipToNextItem()
         #endif
     }
     func previous() {
+        if source == .spotify { spotify.previous(); return }
         #if os(iOS)
         player.skipToPreviousItem()
         #endif
     }
     func playPause() {
+        if source == .spotify { spotify.playPause(); return }
         #if os(iOS)
         if player.playbackState == .playing { player.pause() } else { player.play() }
         #endif
+    }
+}
+
+/// Closures and jams from TomTom, with the rider's own free key.
+enum Traffic {
+    static func fetch(_ t: Track, from: Double, to: Double, key: String) async -> [Incident]? {
+        let boxes = Incident.boxes(t, from: from, to: to).prefix(6)
+        return await withTaskGroup(of: [Incident]?.self) { g in
+            for b in boxes { g.addTask { await one(b, key) } }
+            var all: [String: Incident] = [:], ok = false
+            for await r in g { if let r { ok = true; for i in r { all[i.id] = i } } }
+            return ok ? Array(all.values) : nil
+        }
+    }
+    private static func one(_ b: (w: Double, s: Double, e: Double, n: Double), _ key: String) async -> [Incident]? {
+        var c = URLComponents(string: "https://api.tomtom.com/traffic/services/5/incidentDetails")!
+        c.queryItems = [.init(name: "key", value: key), .init(name: "bbox", value: String(format: "%.4f,%.4f,%.4f,%.4f", b.w, b.s, b.e, b.n)), .init(name: "language", value: "en-GB"), .init(name: "timeValidityFilter", value: "present"),
+                        .init(name: "fields", value: "{incidents{type,geometry{type,coordinates},properties{id,iconCategory,delay,events{description}}}}")]
+        var r = URLRequest(url: c.url!); r.timeoutInterval = 8
+        guard let (d, a) = try? await URLSession.shared.data(for: r), (a as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return Incident.read(d)
     }
 }
 
@@ -113,7 +146,7 @@ struct Store {
 struct SavedPlace: Codable, Hashable, Identifiable { var name: String, detail: String, lat: Double, lon: Double; var id: String { "\(name)|\(lat)|\(lon)" }; var at: Point { Point(lat, lon) } }
 
 struct Settings: Codable, Equatable {
-    var wifi = "", tongue = "en-IN", voice = true, light = "auto", expressways = false, avoidUnpaved = false, avoidFerries = false, weather = true, music = false, speed = true
+    var wifi = "", tongue = "en-IN", voice = true, light = "auto", expressways = false, avoidUnpaved = false, avoidFerries = false, weather = true, music = "none", spotifyID = "", traffic = true, speed = true
     var options: RideOptions { var o = RideOptions(); o.expressways = expressways; o.avoidUnpaved = avoidUnpaved; o.avoidFerries = avoidFerries; return o }
 }
 

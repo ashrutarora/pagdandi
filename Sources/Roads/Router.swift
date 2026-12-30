@@ -58,7 +58,8 @@ public final class Router {
     public enum Failure: Error { case startFarFromRoad, endFarFromRoad, noWay }
     let f: RoadFile
     public private(set) var looked = 0
-    public init(_ file: RoadFile) { f = file }
+    private let live: Conditions
+    public init(_ file: RoadFile, live: Conditions = Conditions()) { f = file; self.live = live }
 
     private struct Item { var key: Float, edge: Int32 }
     private struct Heap {
@@ -109,6 +110,7 @@ public final class Router {
             if o.avoidUnpaved, i.has(RoadInfo.unpaved) { s *= 4 }
             if o.quietRoads { s *= [2.2, 1.9, 1.5, 1.05, 1, 1, 1.15, 1.3, 1.3, 1][Int(i.kind.rawValue)] }
             if i.has(RoadInfo.lastResort) { s = s * 3 + 30 }
+            if let d = live.delay[e] { s += d }
             return s
         }
         let ky = 111_195.0, kx = ky * cos(b.lat * .pi / 180), kxLow = min(kx, ky * cos(max(abs(a.lat), abs(b.lat)) * .pi / 180)) * 0.97
@@ -138,7 +140,7 @@ public final class Router {
             let keep: UInt32 = prune ? { let d = min(far(node, a), far(node, b)); return d > 60_000 ? 3 : d > 15_000 ? 4 : 15 }() : 15
             for x in outs {
                 let i = f.facts(x)
-                if i.kind.rawValue > keep && i.kind != .ferry && i.kind.rawValue > here.kind.rawValue || !ok(i) || f.banned(e, x) { continue }
+                if i.kind.rawValue > keep && i.kind != .ferry && i.kind.rawValue > here.kind.rawValue || !ok(i) || f.banned(e, x) || live.closed.contains(x) { continue }
                 var c = sofar
                 if f.sameStretch(e, x) { if outs.count > 1 { continue }; c += 30 }
                 else if junction {
@@ -165,7 +167,7 @@ public final class Router {
             guard let t = Track(f.points(e)) else { starts.append(at); continue }
             let a = i == 0 ? startPart * t.length : 0, b = i == chain.count - 1 ? endPart * t.length : t.length
             var part = [t.at(a)]; for (j, p) in t.points.enumerated() where t.sums[j] > a && t.sums[j] < b { part.append(p) }; part.append(t.at(max(a, b)))
-            all += part; let info = f.facts(e), s = (b - a) / info.speed
+            all += part; let info = f.facts(e), s = (b - a) / info.speed + (live.delay[e] ?? 0) * (b - a) / t.length
             starts.append(at); stretches.append((at, s, info.limit)); total += s; if info.has(RoadInfo.unpaved) { unpaved += b - a }; at += b - a
         }
         guard let track = Track(all) else { return nil }
